@@ -1,0 +1,176 @@
+---
+permalink: /sort
+---
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bottle Sort</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eaf1f0,#14262b);--ink:light-dark(#14262b,#eaf1f0);--glass:light-dark(#54757b,#9bc3c8)}
+body{margin:0;padding:12px;background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif}
+h1{margin:0 0 8px;font:700 24px Georgia,serif}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+input{width:48px}button,select,input{font:inherit;padding:4px 6px}
+#board{display:flex;gap:18px;overflow-x:auto;padding:12px 4px}
+#grid{display:grid;gap:14px 8px}
+#talls{display:flex;gap:10px}
+#extra{display:flex;flex-wrap:wrap;gap:14px 8px;padding:4px}
+.b{position:relative;width:40px;height:112px;padding:0;border:2px solid var(--glass);border-top-width:0;border-radius:3px 3px 16px 16px;background:none;color:inherit;display:flex;flex-direction:column-reverse;overflow:hidden;cursor:pointer;flex:none}
+.u{width:100%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px #000;min-height:0}
+.sel{transform:translateY(-8px);outline:3px solid var(--ink)}
+.root{border-bottom:8px double var(--ink)}
+.seal::after{content:attr(data-s);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#40565c;color:#fff;font-size:12px;white-space:pre;text-align:center}
+.done{box-shadow:0 0 10px 2px #e5b93c}
+/* glass look */
+.b{margin:14px 0 0;overflow:visible;border-width:2px;border-radius:13px 13px 18px 18px;background:linear-gradient(90deg,#fff1,#fff5 22%,#fff0 40%,#8ac3);transition:transform .15s}
+.b::before{content:"";position:absolute;left:8px;right:8px;bottom:100%;height:9px;border:solid var(--glass);border-width:5px 2px 0;border-radius:4px 4px 0 0;margin-bottom:1px}
+.u{box-shadow:inset 8px 0 6px -5px #fffa,inset -9px 0 8px -5px #0007}
+.u:first-child{border-radius:0 0 15px 15px}
+.u:last-child{border-top:2px solid #fff8;border-top-left-radius:50% 5px;border-top-right-radius:50% 5px}
+.seal::after{border-radius:inherit}
+.root{border-bottom:8px double var(--ink)}
+/* black theme */
+:root{color-scheme:dark;--bg:#000;--ink:#eee;--glass:#9bc3c8}
+.u{box-shadow:inset 6px 0 3px -3px #0003,inset 11px 0 5px -6px #fff,inset -12px 0 10px -5px #0009}
+.u.q{box-shadow:none;background:none;color:#aaa;font-size:16px;border:0}
+.seal{background:#555;justify-content:center;flex-direction:column;align-items:center;gap:5px}
+.seal::after{content:none}
+.seal i{font-style:normal;font-size:14px}
+.band{width:100%;height:14px;flex:none;box-shadow:inset 0 0 0 1px #fff9,inset -12px 0 10px -5px #0008}
+.done::after{content:"";position:absolute;left:10px;right:10px;bottom:calc(100% + 11px);height:10px;border-radius:3px 3px 1px 1px;background:linear-gradient(90deg,#d9ad72,#b9854b 55%,#76502a)}
+.seal .silver{font-size:20px;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 3px #fff) drop-shadow(0 0 5px #fff)}
+</style>
+<h1>Bottle Sort</h1>
+<div id="board"><div id="grid"></div><div id="talls"></div></div>
+<div id="extra"></div>
+<div class="bar">
+<label>Rows <input id="rows" type="number" min="1" max="3" value="2"></label>
+<label>Per row <input id="per" type="number" min="3" max="8" value="5"></label>
+<label>Tall <input id="tall" type="number" min="1" max="3" value="1"></label>
+<label>Colors <input id="ncol" type="number" min="3" max="15" value="8"></label>
+<label>Locked % <input id="lockp" type="number" min="10" max="40" value="20"></label>
+<label>Covered % <input id="covp" type="number" min="10" max="30" value="20"></label>
+</div>
+<div class="bar" id="opts"></div>
+<div class="bar"><button id="new">New game</button><button id="undo">Undo</button><button id="add">Add bottle</button><button id="redo">Restart</button></div>
+<div id="msg" role="status"></div>
+<script>
+const $=id=>document.getElementById(id);
+const F={hid:'Hidden colors',key:'Keys',rt:'Rooted',cov:'Covered'};
+for(const k in F)$('opts').insertAdjacentHTML('beforeend',`<label>${F[k]} <select id="${k}"><option>Random</option><option>On</option><option>Off</option></select></label>`);
+let S,start,hist=[],sel=null;
+const rand=n=>Math.random()*n|0;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const num=id=>{const e=$(id),v=Math.min(+e.max,Math.max(+e.min,Math.round(+e.value)||+e.min));return e.value=v};
+const on=k=>$(k).value==='On'||($(k).value==='Random'&&Math.random()<.5);
+const PAL=['#e3242b','#ffd800','#1746d1','#00b7eb','#ff00ae','#35c22e','#848484','#f1f3f5','#AD2A65','#136641','#5D1B6A','#21AEA0','#29A36C','#28BBC2','#BF8CC9'];
+const color=c=>PAL[S.pal[c]];
+const band=c=>`<span class="band" style="background:${color(c)}"></span>`;
+
+function make(tries=0){
+ const rows=num('rows'),per=num('per'),want=num('tall'),C=Math.max(num('ncol'),want+1),lp=num('lockp'),cp=num('covp'),N=rows*per,H=rows*4;
+ const b=[...Array(N)].map(()=>({cap:4,u:[]}));
+ const order=shuffle([...Array(N).keys()]);
+ const roots=on('rt')?order.splice(0,1+rand(Math.max(1,N/8|0))):[];
+ const rk=roots.map(()=>rand(3));
+ const tk=[...Array(want)].map(()=>1+rand(H/2));
+ const count=()=>Math.floor((4*(N-roots.length-1)+rk.slice(0,roots.length).reduce((a,x)=>a+x,0)-tk.reduce((a,k)=>a+H-k,0)-Math.round(N/3))/4);
+ while(roots.length&&(count()<roots.length||roots.length>C-want))order.push(roots.pop());
+ while(tk.length>1&&count()<1)tk.pop();
+ const T=tk.length;
+ const Sn=count(),m=Math.min(C-T,Sn);
+ order.pop(); // this grid bottle starts empty
+ // a third of the small bottles start with 1 or 2 empty spots
+ const G=Math.round(N/3),D=4*order.length+rk.slice(0,roots.length).reduce((a,x)=>a+x,0)-tk.reduce((a,k)=>a+H-k,0)-4*Sn;
+ const fill=Array(N).fill(4),gap=shuffle([...order]);
+ for(let x=0;x<D;x++)fill[gap[x<G?x:x-G]]--;
+ const total=[...Array(m).fill(4),...Array(T).fill(H)];
+ const std=shuffle([...Array(m).keys()]);
+ const rootColors=std.slice(0,roots.length);
+ let nl=on('key')?Math.max(1,Math.round(N*lp/100)):0;
+ let nc=on('cov')?Math.max(1,Math.round(N*cp/100)):0;
+ const room=Math.max(0,Math.min(order.length-1,Sn-5));
+ nl=Math.min(nl,room);nc=Math.min(nc,room-nl);
+ // keys and requirements never sit inside sealed bottles, so they stay reachable
+ const free=std.slice(roots.length);
+ const keys=nl?free.splice(0,nl>1?1+rand(2):1):[];
+ const req=nc?free.splice(0,1+rand(2)):[];
+ const pool=[];
+ for(let i=0;i<4*Sn;i++)pool.push((i>>2)%m);
+ for(let t=0;t<T;t++)for(let i=0;i<H;i++)pool.push(m+t);
+ roots.forEach((i,j)=>{const c=rootColors[j];b[i].root=true;for(let k=0;k<rk[j];k++){b[i].u.push({c});pool.splice(pool.indexOf(c),1)}});
+ const talls=tk.map((k,t)=>{const c=m+t;return{cap:H,tall:true,u:[...Array(k)].map(()=>(pool.splice(pool.indexOf(c),1),{c}))}});
+ shuffle(pool);
+ const sealed=order.splice(0,nl+nc);
+ sealed.forEach((i,j)=>{
+  if(j<nl)b[i].key=keys[j%keys.length];else b[i].req=req;
+  while(b[i].u.length<fill[i]){const x=pool.findIndex(c=>!(keys.includes(c)||req.includes(c))||pool.filter(v=>v===c).length>4);if(x<0)break;b[i].u.push({c:pool.splice(x,1)[0]})}
+ });
+ 
+ order.forEach(i=>b[i].u=pool.splice(0,fill[i]).map(c=>({c})));
+ b.push(...talls);
+ if(on('hid'))b.forEach(x=>{if(!x.root&&!x.tall&&Math.random()<.4)x.u.slice(0,-1).forEach(u=>u.h=true)});
+ S={b,total,sets:Sn+T,pal:shuffle([...PAL.keys()]),done:[],found:[],N,rows,per,added:0};
+ // about half the locked bottles open from one buried key section instead
+ let id=0;
+ sealed.slice(0,nl).forEach(i=>{
+  if(Math.random()<.5)return;
+  const spots=order.flatMap(j=>b[j].u.filter((u,n)=>u.k==null&&b[j].u.slice(n+1).some(v=>v.c!==u.c)));
+  if(!spots.length)return;
+  delete b[i].key;b[i].sec=id;spots[rand(spots.length)].k=id++;
+ });
+ start=JSON.stringify(S);hist=[];sel=null;check();
+ // deal again if a lock or cover would already be open
+ if(tries<300&&S.b.some(x=>(x.key!=null||x.req)&&!sealedNow(x)))return make(tries+1);
+ // too few colors to avoid it: leave those bottles unlocked and unmarked
+ S.b.forEach(x=>{if(!sealedNow(x)){delete x.key;delete x.req}});start=JSON.stringify(S);
+ draw();
+}
+const sealedNow=x=>(x.key!=null&&!S.done.includes(x.key))||(x.sec!=null&&!S.found.includes(x.sec))||(x.req&&!x.req.every(c=>S.done.includes(c)));
+const full=x=>x.u.length&&x.u.every(u=>u.c===x.u[0].c)&&x.u.length===S.total[x.u[0].c];
+function check(){
+ // a key section counts once it can be poured
+ S.b.forEach(x=>{if(x.root||sealedNow(x))return;const t=x.u.at(-1);for(let n=x.u.length-1;n>=0;n--){const u=x.u[n];if(u.c!==t.c||u.h)break;if(u.k!=null&&!S.found.includes(u.k))S.found.push(u.k)}});
+S.b.forEach(x=>{if(!sealedNow(x)&&full(x)&&!S.done.includes(x.u[0].c))S.done.push(x.u[0].c)})}
+function pour(a,d){
+ const top=a.u.at(-1),dt=d.u.at(-1);
+ if(a.root||!top||d.u.length>=d.cap||(dt&&dt.c!==top.c))return false;
+ if(d.root&&!dt&&(S.total[top.c]>d.cap||S.b.some(x=>x!==d&&x.root&&x.u[0]?.c===top.c)))return false;
+ while(a.u.length&&d.u.length<d.cap){const u=a.u.at(-1);if(u.c!==top.c||u.h)break;d.u.push(a.u.pop())}
+ if(a.u.length)a.u.at(-1).h=false;
+ return true;
+}
+function tap(i){
+ if(sealedNow(S.b[i]))return;
+ if(sel===null){if(S.b[i].u.length&&!S.b[i].root)sel=i}
+ else if(sel===i)sel=null;
+ else{const old=JSON.stringify(S);if(pour(S.b[sel],S.b[i])){hist.push(old);check();sel=null}else sel=S.b[i].u.length&&!S.b[i].root?i:null}
+ draw();
+}
+function bottle(x,i){
+ const e=document.createElement('button'),shut=sealedNow(x);
+ e.className='b'+(x.root?' root':'')+(i===sel?' sel':'')+(full(x)&&!shut?' done':'')+(shut?' seal':'');
+ e.ariaLabel=`Bottle ${i+1}${x.root?', rooted':''}${shut?', sealed':''}`;
+ if(shut)e.innerHTML=x.key!=null?`<i>🔒</i>${band(x.key)}<i>🔑</i>`:x.sec!=null?`<i class="silver">🗝</i><i>${'ABCDEFGHIJ'[x.sec]}</i>`:'<i>Sort</i>'+x.req.filter(c=>!S.done.includes(c)).map(band).join('');
+ else x.u.forEach(u=>{
+  const d=document.createElement('span');d.className=u.h?'u q':'u';d.style.height=100/x.cap+'%';
+  d.style.background=u.h?'':color(u.c);
+  d.textContent=u.h?'?':(S.b.some(y=>y.key===u.c&&sealedNow(y))?'🔒':'')+(u.k!=null&&!S.found.includes(u.k)?'🗝'+'ABCDEFGHIJ'[u.k]:'');
+  e.append(d)});
+ e.onclick=()=>tap(i);return e;
+}
+function draw(){
+ ['grid','talls','extra'].forEach(k=>$(k).textContent='');
+ $('grid').style.gridTemplateColumns=`repeat(${S.per},44px)`;
+ S.b.forEach((x,i)=>{const e=bottle(x,i);if(x.tall)e.style.height=S.rows*112+(S.rows-1)*28+'px';$(x.tall?'talls':i<S.N?'grid':'extra').append(e)});
+ const won=S.b.every(x=>!x.u.length||full(x));
+ $('msg').textContent=`${won?'Solved! ':''}Sorted ${S.b.filter(x=>full(x)&&!sealedNow(x)).length}/${S.sets} · Colors: ${S.total.length} · Bottles added: ${S.added}`;
+}
+$('new').onclick=()=>make();
+$('add').onclick=()=>{hist.push(JSON.stringify(S));S.b.push({cap:4,u:[]});S.added++;draw()};
+$('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());sel=null;draw()}};
+$('redo').onclick=()=>{S=JSON.parse(start);hist=[];sel=null;draw()};
+make();
+</script>
+</html>
