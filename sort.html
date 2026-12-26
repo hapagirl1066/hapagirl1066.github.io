@@ -53,7 +53,7 @@ input{width:48px}button,select,input{font:inherit;padding:4px 6px}
 <label>Covered % <input id="covp" type="number" min="10" max="30" value="20"></label>
 </div>
 <div class="bar" id="opts"></div>
-<div class="bar"><label>Setup <select id="setup"><option>Random</option><option>MGS89</option></select></label><button id="new">New game</button><button id="undo">Undo</button><button id="add">Add bottle</button><button id="redo">Restart</button></div>
+<div class="bar"><label>Setup <select id="setup"><option>Random</option><option>MGS89</option><option>DuoLingo</option></select></label><button id="new">New game</button><button id="undo">Undo</button><button id="add">Add bottle</button><button id="redo">Restart</button></div>
 <div id="msg" role="status"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -128,7 +128,9 @@ function make(tries=0){
  draw();
 }
 const sealedNow=x=>(x.key!=null&&!S.done.includes(x.key))||(x.sec!=null&&!S.found.includes(x.sec))||(x.req&&!x.req.every(c=>S.done.includes(c)));
-const full=x=>x.u.length&&x.u.every(u=>u.c===x.u[0].c)&&x.u.length===S.total[x.u[0].c];
+const uni=x=>x.u.length&&x.u.every(u=>u.c===x.u[0].c);
+const full=x=>{if(!uni(x))return false;const c=x.u[0].c,n=x.u.length,all=S.part?.[c];
+ return n===S.total[c]||(!!all&&n===all%4&&4*S.b.filter(y=>y.u.length===4&&uni(y)&&y.u[0].c===c).length===all-n)};
 function check(){
  // a key section counts once it can be poured
  S.b.forEach(x=>{if(x.root||sealedNow(x))return;const t=x.u.at(-1);for(let n=x.u.length-1;n>=0;n--){const u=x.u[n];if(u.c!==t.c||u.h)break;if(u.k!=null&&!S.found.includes(u.k))S.found.push(u.k)}});
@@ -165,11 +167,22 @@ function draw(){
  ['grid','talls','extra'].forEach(k=>$(k).textContent='');
  $('grid').style.gridTemplateColumns=`repeat(${S.per},44px)`;
  S.b.forEach((x,i)=>{const e=bottle(x,i);if(x.tall)e.style.height=S.rows*112+(S.rows-1)*28+'px';$(x.tall?'talls':i<S.N?'grid':'extra').append(e)});
+ $('talls').style.order=S.left?-1:0;
  const won=S.b.every(x=>!x.u.length||full(x));
  $('msg').textContent=`${won?'Solved! ':''}Sorted ${S.b.filter(x=>full(x)&&!sealedNow(x)).length}/${S.sets} · Colors: ${S.total.length} · Bottles added: ${S.added}`;
 }
 // MGS89: colors are 0 red,1 orange,2 slate,3 light blue,4 yellow,5 brown,6 green,7 blue,8 pink,9 purple
 // visible layers are listed bottom to top; layers under the cloths are dealt at random
+function duo(){
+ // bottom to top: K purple (stands in for black), G green, B teal, W white, P pink
+ const grid=('GKPP KPGK GK BBP GWPB BGGP GKPK KKBP GGPK WPGB PBPW WPGP GKPK BKKP KBKG GBBW PWGP PPBG '+
+  'PKKG PP PPPK PPBW PPGB PPP PPPB PPKG PPPK PPP PPGW PPPB').split(' ');
+ const units=t=>[...t].map(k=>({c:'KGBWP'.indexOf(k)}));
+ const b=grid.map(t=>({cap:4,u:units(t)}));
+ b.push({cap:50,tall:true,u:units('P')});
+ S={b,total:[4,4,4,4,50],sets:17,pal:[10,5,13,7,4],left:true,done:[],found:[],N:30,rows:5,per:6,added:0};
+ start=JSON.stringify(S);hist=[];sel=null;check();draw();
+}
 function mgs89(){
  const open={0:[2,1,0,0],2:[3,3,0,0],4:[],5:[],7:[7,6,5,3],9:[7,8,1,6],11:[2,8,5,7]};
  const covers={1:0,3:6,6:5,8:7,10:3},peek={3:4,10:2};
@@ -193,7 +206,7 @@ function mgs89(){
  S={b,total:Array(10).fill(4),sets:10,pal:[0,15,6,3,1,16,5,2,4,10],done:[],found:[],N:12,rows:2,per:6,added:0};
  start=JSON.stringify(S);hist=[];sel=null;check();draw();
 }
-$('new').onclick=$('setup').onchange=()=>$('setup').value==='MGS89'?mgs89():make();
+$('new').onclick=$('setup').onchange=()=>$('setup').value==='MGS89'?mgs89():$('setup').value==='DuoLingo'?duo():make();
 $('add').onclick=()=>{hist.push(JSON.stringify(S));S.b.push({cap:4,u:[]});S.added++;draw()};
 $('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());sel=null;draw()}};
 $('redo').onclick=()=>{S=JSON.parse(start);hist=[];sel=null;draw()};
