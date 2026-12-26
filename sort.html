@@ -53,7 +53,7 @@ input{width:48px}button,select,input{font:inherit;padding:4px 6px}
 <label>Covered % <input id="covp" type="number" min="10" max="30" value="20"></label>
 </div>
 <div class="bar" id="opts"></div>
-<div class="bar"><button id="new">New game</button><button id="undo">Undo</button><button id="add">Add bottle</button><button id="redo">Restart</button></div>
+<div class="bar"><label>Setup <select id="setup"><option>Random</option><option>MGS89</option></select></label><button id="new">New game</button><button id="undo">Undo</button><button id="add">Add bottle</button><button id="redo">Restart</button></div>
 <div id="msg" role="status"></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -64,7 +64,7 @@ const rand=n=>Math.random()*n|0;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const num=id=>{const e=$(id),v=Math.min(+e.max,Math.max(+e.min,Math.round(+e.value)||+e.min));return e.value=v};
 const on=k=>$(k).value==='On'||($(k).value==='Random'&&Math.random()<.5);
-const PAL=['#e3242b','#ffd800','#1746d1','#00b7eb','#ff00ae','#35c22e','#848484','#f1f3f5','#AD2A65','#136641','#5D1B6A','#21AEA0','#29A36C','#28BBC2','#BF8CC9'];
+const PAL=['#e3242b','#ffd800','#1746d1','#00b7eb','#ff00ae','#35c22e','#848484','#f1f3f5','#AD2A65','#136641','#5D1B6A','#21AEA0','#29A36C','#28BBC2','#BF8CC9','#e8731f','#7d3f35'];
 const color=c=>PAL[S.pal[c]];
 const band=c=>`<span class="band" style="background:${color(c)}"></span>`;
 
@@ -111,7 +111,7 @@ function make(tries=0){
  order.forEach(i=>b[i].u=pool.splice(0,fill[i]).map(c=>({c})));
  b.push(...talls);
  if(on('hid'))b.forEach(x=>{if(!x.root&&!x.tall&&Math.random()<.4)x.u.slice(0,-1).forEach(u=>u.h=true)});
- S={b,total,sets:Sn+T,pal:shuffle([...PAL.keys()]),done:[],found:[],N,rows,per,added:0};
+ S={b,total,sets:Sn+T,pal:shuffle([...Array(15).keys()]),done:[],found:[],N,rows,per,added:0};
  // about half the locked bottles open from one buried key section instead
  let id=0;
  sealed.slice(0,nl).forEach(i=>{
@@ -153,7 +153,8 @@ function bottle(x,i){
  e.className='b'+(x.root?' root':'')+(i===sel?' sel':'')+(full(x)&&!shut?' done':'')+(shut?' seal':'');
  e.ariaLabel=`Bottle ${i+1}${x.root?', rooted':''}${shut?', sealed':''}`;
  if(shut)e.innerHTML=x.key!=null?`<i>🔒</i>${band(x.key)}<i>🔑</i>`:x.sec!=null?`<i class="silver">🗝</i><i>${'ABCDEFGHIJ'[x.sec]}</i>`:'<i>Sort</i>'+x.req.filter(c=>!S.done.includes(c)).map(band).join('');
- else x.u.forEach(u=>{
+ if(shut&&x.peek)e.insertAdjacentHTML('beforeend',`<s style="position:absolute;left:0;right:0;bottom:0;height:25%;border-radius:0 0 15px 15px;background:${color(x.u[0].c)}"></s>`);
+ if(!shut)x.u.forEach(u=>{
   const d=document.createElement('span');d.className=u.h?'u q':'u';d.style.height=100/x.cap+'%';
   d.style.background=u.h?'':color(u.c);
   d.textContent=u.h?'?':(S.b.some(y=>y.key===u.c&&sealedNow(y))?'🔒':'')+(u.k!=null&&!S.found.includes(u.k)?'🗝'+'ABCDEFGHIJ'[u.k]:'');
@@ -167,7 +168,32 @@ function draw(){
  const won=S.b.every(x=>!x.u.length||full(x));
  $('msg').textContent=`${won?'Solved! ':''}Sorted ${S.b.filter(x=>full(x)&&!sealedNow(x)).length}/${S.sets} · Colors: ${S.total.length} · Bottles added: ${S.added}`;
 }
-$('new').onclick=()=>make();
+// MGS89: colors are 0 red,1 orange,2 slate,3 light blue,4 yellow,5 brown,6 green,7 blue,8 pink,9 purple
+// visible layers are listed bottom to top; layers under the cloths are dealt at random
+function mgs89(){
+ const open={0:[2,1,0,0],2:[3,3,0,0],4:[],5:[],7:[7,6,5,3],9:[7,8,1,6],11:[2,8,5,7]};
+ const covers={1:0,3:6,6:5,8:7,10:3},peek={3:4,10:2};
+ const left=Array(10).fill(4);
+ [...Object.values(open).flat(),...Object.values(peek)].forEach(c=>left[c]--);
+ const rest=left.flatMap((n,c)=>Array(n).fill(c));
+ let b,ok=false;
+ while(!ok){
+  shuffle(rest);let k=0;
+  b=[...Array(12)].map((_,i)=>{
+   if(!(i in covers))return{cap:4,u:open[i].map(c=>({c}))};
+   const u=i in peek?[peek[i]]:[];while(u.length<4)u.push(rest[k++]);
+   return{cap:4,req:[covers[i]],peek:i in peek,u:u.map(c=>({c}))}});
+  b[5].root=true;
+  // every cloth must be removable in some order
+  const have=new Set(b.filter(x=>!x.req).flatMap((x,i)=>[x]));
+  for(let again=true;again;){again=false;b.forEach(x=>{
+   if(!have.has(x)&&[...have].flatMap(y=>y.u).filter(u=>u.c===x.req[0]).length===4){have.add(x);again=true}})}
+  ok=have.size===b.length;
+ }
+ S={b,total:Array(10).fill(4),sets:10,pal:[0,15,6,3,1,16,5,2,4,10],done:[],found:[],N:12,rows:2,per:6,added:0};
+ start=JSON.stringify(S);hist=[];sel=null;check();draw();
+}
+$('new').onclick=$('setup').onchange=()=>$('setup').value==='MGS89'?mgs89():make();
 $('add').onclick=()=>{hist.push(JSON.stringify(S));S.b.push({cap:4,u:[]});S.added++;draw()};
 $('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());sel=null;draw()}};
 $('redo').onclick=()=>{S=JSON.parse(start);hist=[];sel=null;draw()};
