@@ -44,6 +44,7 @@ input{width:48px}button,select,input{font:inherit;padding:4px 6px}
 <h1>Bottle Sort</h1>
 <div id="board"><div id="grid"></div><div id="talls"></div></div>
 <div id="extra"></div>
+<div id="msg" role="status" style="margin-bottom:.5em"></div>
 <div class="bar">
 <label>Rows <input id="rows" type="number" min="1" max="3" value="2"></label>
 <label>Per row <input id="per" type="number" min="3" max="8" value="5"></label>
@@ -54,7 +55,6 @@ input{width:48px}button,select,input{font:inherit;padding:4px 6px}
 </div>
 <div class="bar" id="opts"></div>
 <div class="bar"><label>Setup <select id="setup"><option>Random</option><option>MGS89</option><option>DuoLingo</option></select></label><button id="new">New game</button><button id="undo">Undo</button><button id="add">Add bottle</button><button id="redo">Restart</button></div>
-<div id="msg" role="status"></div>
 <script>
 const $=id=>document.getElementById(id);
 const F={hid:'Hidden colors',key:'Keys',rt:'Rooted',cov:'Covered'};
@@ -147,7 +147,7 @@ function tap(i){
  if(sealedNow(S.b[i]))return;
  if(sel===null){if(S.b[i].u.length&&!S.b[i].root)sel=i}
  else if(sel===i)sel=null;
- else{const old=JSON.stringify(S);if(pour(S.b[sel],S.b[i])){hist.push(old);check();sel=null}else sel=S.b[i].u.length&&!S.b[i].root?i:null}
+ else{const old=JSON.stringify(S);if(pour(S.b[sel],S.b[i])){hist.push(old);S.pours=(S.pours||0)+1;check();sel=null}else sel=S.b[i].u.length&&!S.b[i].root?i:null}
  draw();
 }
 function bottle(x,i){
@@ -169,7 +169,7 @@ function draw(){
  S.b.forEach((x,i)=>{const e=bottle(x,i);if(x.tall)e.style.height=S.rows*112+(S.rows-1)*28+'px';$(x.tall?'talls':i<S.N?'grid':'extra').append(e)});
  $('talls').style.order=S.left?-1:0;
  const won=S.b.every(x=>!x.u.length||full(x));
- $('msg').textContent=`${won?'Solved! ':''}Sorted ${S.b.filter(x=>full(x)&&!sealedNow(x)).length}/${S.sets} · Colors: ${S.total.length} · Bottles added: ${S.added}`;
+ $('msg').textContent=`${won?'SOLVED! ':''}Sorted ${S.b.filter(x=>full(x)&&!sealedNow(x)).length}/${S.sets} · Colors: ${S.total.length} · Pours: ${S.pours||0} · Bottles added: ${S.added}`;
 }
 // MGS89: colors are 0 red,1 orange,2 slate,3 light blue,4 yellow,5 brown,6 green,7 blue,8 pink,9 purple
 // visible layers are listed bottom to top; layers under the cloths are dealt at random
