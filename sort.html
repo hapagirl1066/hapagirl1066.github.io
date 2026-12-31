@@ -40,11 +40,14 @@ input{width:48px}button,select,input{font:inherit;padding:4px 6px}
 .band{width:100%;height:14px;flex:none;box-shadow:inset 0 0 0 1px #fff9,inset -12px 0 10px -5px #0008}
 .done::after{content:"";position:absolute;left:10px;right:10px;bottom:calc(100% + 11px);height:10px;border-radius:3px 3px 1px 1px;background:linear-gradient(90deg,#d9ad72,#b9854b 55%,#76502a)}
 .seal .silver{font-size:20px;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 3px #fff) drop-shadow(0 0 5px #fff)}
+.tag{display:inline-block;padding:1px 4px;border-radius:10px;box-shadow:0 0 0 1px #000a}
+.seal.bag{background:#8b3fd6}
+.seal.bag i{background:#ffd34d;color:#000;border-radius:50%;width:24px;line-height:24px;font-weight:700}
 </style>
 <h1>Bottle Sort</h1>
 <div id="board"><div id="grid"></div><div id="talls"></div></div>
 <div id="extra"></div>
-<div id="msg" role="status" style="margin-bottom:.5em"></div>
+<div id="msg" role="status"></div>
 <div class="bar">
 <label>Rows <input id="rows" type="number" min="1" max="3" value="2"></label>
 <label>Per row <input id="per" type="number" min="3" max="8" value="5"></label>
@@ -54,7 +57,8 @@ input{width:48px}button,select,input{font:inherit;padding:4px 6px}
 <label>Covered % <input id="covp" type="number" min="10" max="30" value="20"></label>
 </div>
 <div class="bar" id="opts"></div>
-<div class="bar"><label>Setup <select id="setup"><option>Random</option><option>MGS89</option><option>DuoLingo</option></select></label><button id="new">New game</button><button id="undo">Undo</button><button id="add">Add bottle</button><button id="redo">Restart</button></div>
+<div class="bar"><label>Setup <select id="setup"><option>Random</option><option>MGS89</option><option>DuoLingo</option><option>MGS119</option></select></label><button id="new">New game</button><button id="undo">Undo</button><button id="add">Add bottle</button><button id="redo">Restart</button></div>
+
 <script>
 const $=id=>document.getElementById(id);
 const F={hid:'Hidden colors',key:'Keys',rt:'Rooted',cov:'Covered'};
@@ -127,7 +131,7 @@ function make(tries=0){
  S.b.forEach(x=>{if(!sealedNow(x)){delete x.key;delete x.req}});start=JSON.stringify(S);
  draw();
 }
-const sealedNow=x=>(x.key!=null&&!S.done.includes(x.key))||(x.sec!=null&&!S.found.includes(x.sec))||(x.req&&!x.req.every(c=>S.done.includes(c)));
+const sealedNow=x=>(x.key!=null&&!S.done.includes(x.key))||(x.sec!=null&&!S.found.includes(x.sec))||(x.need&&S.done.length<x.need)||(x.req&&!x.req.every(c=>S.done.includes(c)));
 const uni=x=>x.u.length&&x.u.every(u=>u.c===x.u[0].c);
 const full=x=>{if(!uni(x))return false;const c=x.u[0].c,n=x.u.length,all=S.part?.[c];
  return n===S.total[c]||(!!all&&n===all%4&&4*S.b.filter(y=>y.u.length===4&&uni(y)&&y.u[0].c===c).length===all-n)};
@@ -143,6 +147,11 @@ function pour(a,d){
  if(a.u.length)a.u.at(-1).h=false;
  return true;
 }
+// shifting a whole one-color bottle into an identical empty one doesn't count
+function stuck(){
+ const copy=x=>({...x,u:x.u.map(u=>({...u}))});
+ return !S.b.some(a=>!sealedNow(a)&&S.b.some(d=>d!==a&&!sealedNow(d)&&!(!d.u.length&&!d.root&&d.cap===a.cap&&uni(a)&&!a.u.some(u=>u.h))&&pour(copy(a),copy(d))));
+}
 function tap(i){
  if(sealedNow(S.b[i]))return;
  if(sel===null){if(S.b[i].u.length&&!S.b[i].root)sel=i}
@@ -154,22 +163,24 @@ function bottle(x,i){
  const e=document.createElement('button'),shut=sealedNow(x);
  e.className='b'+(x.root?' root':'')+(i===sel?' sel':'')+(full(x)&&!shut?' done':'')+(shut?' seal':'');
  e.ariaLabel=`Bottle ${i+1}${x.root?', rooted':''}${shut?', sealed':''}`;
- if(shut)e.innerHTML=x.key!=null?`<i>🔒</i>${band(x.key)}<i>🔑</i>`:x.sec!=null?`<i class="silver">🗝</i><i>${'ABCDEFGHIJ'[x.sec]}</i>`:'<i>Sort</i>'+x.req.filter(c=>!S.done.includes(c)).map(band).join('');
+ const tag=(k,ch)=>`<b class="tag" style="background:${S.kc[k]}">${ch}</b>`;
+ if(shut&&S.kc){const locked=!S.found.includes(x.sec);e.innerHTML=locked?tag(x.sec,'🔒'):`<i>${x.need-S.done.length}</i>`;if(!locked)e.classList.add('bag')}
+ else if(shut)e.innerHTML=x.key!=null?`<i>🔒</i>${band(x.key)}<i>🔑</i>`:x.sec!=null?`<i class="silver">🗝</i><i>${'ABCDEFGHIJ'[x.sec]}</i>`:'<i>Sort</i>'+x.req.filter(c=>!S.done.includes(c)).map(band).join('');
  if(shut&&x.peek)e.insertAdjacentHTML('beforeend',`<s style="position:absolute;left:0;right:0;bottom:0;height:25%;border-radius:0 0 15px 15px;background:${color(x.u[0].c)}"></s>`);
  if(!shut)x.u.forEach(u=>{
   const d=document.createElement('span');d.className=u.h?'u q':'u';d.style.height=100/x.cap+'%';
   d.style.background=u.h?'':color(u.c);
-  d.textContent=u.h?'?':(S.b.some(y=>y.key===u.c&&sealedNow(y))?'🔒':'')+(u.k!=null&&!S.found.includes(u.k)?'🗝'+'ABCDEFGHIJ'[u.k]:'');
+  d[S.kc?'innerHTML':'textContent']=u.h?'?':S.kc?(u.k!=null&&!S.found.includes(u.k)?tag(u.k,'🗝'):''):(S.b.some(y=>y.key===u.c&&sealedNow(y))?'🔒':'')+(u.k!=null&&!S.found.includes(u.k)?'🗝'+'ABCDEFGHIJ'[u.k]:'');
   e.append(d)});
  e.onclick=()=>tap(i);return e;
 }
 function draw(){
  ['grid','talls','extra'].forEach(k=>$(k).textContent='');
  $('grid').style.gridTemplateColumns=`repeat(${S.per},44px)`;
- S.b.forEach((x,i)=>{const e=bottle(x,i);if(x.tall)e.style.height=S.rows*112+(S.rows-1)*28+'px';$(x.tall?'talls':i<S.N?'grid':'extra').append(e)});
+ S.b.forEach((x,i)=>{if(i===S.gap+1&&S.gap!=null)$('grid').append(document.createElement('span'));const e=bottle(x,i);if(x.tall)e.style.height=S.rows*112+(S.rows-1)*28+'px';$(x.tall?'talls':i<S.N?'grid':'extra').append(e)});
  $('talls').style.order=S.left?-1:0;
  const won=S.b.every(x=>!x.u.length||full(x));
- $('msg').textContent=`${won?'SOLVED! ':''}Sorted ${S.b.filter(x=>full(x)&&!sealedNow(x)).length}/${S.sets} · Colors: ${S.total.length} · Pours: ${S.pours||0} · Bottles added: ${S.added}`;
+ $('msg').textContent=`${won?'SOLVED! ':''}Sorted ${S.b.filter(x=>full(x)&&!sealedNow(x)).length}/${S.sets}${!won&&stuck()?' · NO MORE MOVES':''} · Colors: ${S.total.length} · Pours: ${S.pours||0} · Bottles added: ${S.added}`;
 }
 // MGS89: colors are 0 red,1 orange,2 slate,3 light blue,4 yellow,5 brown,6 green,7 blue,8 pink,9 purple
 // visible layers are listed bottom to top; layers under the cloths are dealt at random
@@ -181,6 +192,25 @@ function duo(){
  const b=grid.map(t=>({cap:4,u:units(t)}));
  b.push({cap:50,tall:true,u:units('P')});
  S={b,total:[4,4,4,4,50],sets:17,pal:[10,5,13,7,4],left:true,done:[],found:[],N:30,rows:5,per:6,added:0};
+ start=JSON.stringify(S);hist=[];sel=null;check();draw();
+}
+function mgs119(){
+ // Y yellow, L light green, D dark green, B blue, R red, N brown, S slate, V purple, M plum, C light blue, P pink, O orange
+ // listed bottom to top; * is a layer the screenshots never show; lowercase shows as ?
+ const names='YLDBRNSVMCPO';
+ const rows=['*BcM OSRM NOPO *C*V','YLL DBY - VBL YYD','BDRN NCVS *MlS DRPP ****'].join(' ').split(' ');
+ const spare=shuffle([...'RNSVMCPO']);
+ // a dealt layer must differ from the known color above it
+ const t=rows.join(' ');
+ let k,filled;
+ do{shuffle(spare);k=0;filled=t.replace(/\*/g,()=>spare[k++])}while([...t].some((c,i)=>c==='*'&&filled[i]===(t[i+1]||'').toUpperCase()));
+ const src=t.split(' ');
+ const b=filled.split(' ').map((w,i)=>({cap:4,u:w==='-'?[]:[...w].map((ch,n)=>{const u={c:names.indexOf(ch.toUpperCase())};
+  if(i<13&&(src[i][n]==='*'||ch!==ch.toUpperCase()))u.h=true;return u})}));
+ b[8].u[0].k=0;b[10].u[2].k=1;b[1].u[2].k=2; // gold, pink, green keys
+ b.forEach((x,i)=>{if(i>8)x.sec=0;else if(i<4)x.sec=i<2?1:2});
+ b[9].need=2;b[13].need=3; // bags open after this many completed bottles
+ S={b,total:Array(12).fill(4),sets:12,pal:[1,5,9,2,0,16,6,10,8,3,4,15],kc:['#ffc400','#ff6fd0','#5fd11c'],gap:3,done:[],found:[],N:14,rows:3,per:5,added:0};
  start=JSON.stringify(S);hist=[];sel=null;check();draw();
 }
 function mgs89(){
@@ -206,7 +236,7 @@ function mgs89(){
  S={b,total:Array(10).fill(4),sets:10,pal:[0,15,6,3,1,16,5,2,4,10],done:[],found:[],N:12,rows:2,per:6,added:0};
  start=JSON.stringify(S);hist=[];sel=null;check();draw();
 }
-$('new').onclick=$('setup').onchange=()=>$('setup').value==='MGS89'?mgs89():$('setup').value==='DuoLingo'?duo():make();
+$('new').onclick=$('setup').onchange=()=>$('setup').value==='MGS89'?mgs89():$('setup').value==='DuoLingo'?duo():$('setup').value==='MGS119'?mgs119():make();
 $('add').onclick=()=>{hist.push(JSON.stringify(S));S.b.push({cap:4,u:[]});S.added++;draw()};
 $('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());sel=null;draw()}};
 $('redo').onclick=()=>{S=JSON.parse(start);hist=[];sel=null;draw()};
