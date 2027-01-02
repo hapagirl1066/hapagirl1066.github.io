@@ -1,0 +1,82 @@
+---
+permalink: /strandedcardi
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Knitting row tracker</title>
+<style>
+:root{--navy:#2c417c;--bg:#fff;--ink:#17213f;--plain:#dcdcdc}
+body{margin:0;padding:10px;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+main{max-width:1000px;margin:auto}
+nav{position:sticky;top:0;display:flex;gap:8px;align-items:center;padding:8px 0;background:var(--bg);z-index:1}
+button,input{font:inherit;padding:10px 14px}
+input{width:3.5em}
+h2{font-size:1rem;margin:16px 0 6px}
+.r{display:grid;grid-template-columns:2em repeat(42,minmax(0,1fr));column-gap:1px;row-gap:0}
+.r b,.r span{font-size:12px;align-self:center}
+.r b{line-height:0}
+.r i{min-height:0;min-width:0}
+.r i{aspect-ratio:1;background:var(--plain)}
+.r i.n{background:var(--navy);opacity:.35}
+.r.cur i.n{opacity:1}
+.r i{display:grid;place-items:center;font-style:normal}
+.r em{font:bold clamp(6px,1.3vw,11px)/0 system-ui;color:#444}
+.r i.n em{color:#add8ff}
+.r.cur{outline:2px solid #e0a800;outline-offset:-1px}
+.r.st span{text-align:center;font-size:clamp(6px,1.4vw,11px);overflow:hidden}
+</style>
+</head>
+<body>
+<main>
+<nav>
+<button id="down">− Row</button>
+<label>Row <input id="num" type="number" min="1" max="36"></label>
+<button id="up">+ Row</button>
+</nav>
+<h2>Current row in context</h2>
+<div id="near"></div>
+<h2>Full pattern</h2>
+<div id="full"></div>
+</main>
+<script>
+// Index 0 is row 1 (bottom). Each string reads left to right: stitch 42 to stitch 1. "1" = navy.
+const P=["011101101100100110110001101100100110110111","100011000110001100011011000110001100011000","100011010010011101001010010111001001011000","110001110010010111001010011101001001110001","010000100111110010011011001001111100100001","001100000101100000110001100000110100000110","011110000100000111100100111100000100001111","110011001100011100001110000111000110011001","100110001000010001100100110001000010001100","110000111000110011001110011001100011100001","100111100000100001111011110000100000111100","001100000110100000110001100000101100000110","011001001111100100001010000100111110010011","010011101001001110001110001110010010111001","010010111001001011000100011010010011101001","011000110001100011000100011000110001100011","001101100100110110110001101101100100110110","100101001110011100011011000111001110010100","001101100100110110110001101101100100110110","011000110001100011000100011000110001100011","010010111001001011000100011010010011101001","010011101001001110001110001110010010111001","011001001111100100001010000100111110010011","001100000110100000110001100000101100000110","100111100000100001111011110000100000111100","110000111000110011001110011001100011100001","100110001000010001100100110001000010001100","110011001100011100001110000111000110011001","011110000100000111100100111100000100001111","001100000101100000110001100000110100000110","010000100111110010011011001001111100100001","110001110010010111001010011101001001110001","100011010010011101001010010111001001011000","100011000110001100011011000110001100011000","001101101100100110110001101100100110110110","011000111001110010100100101001110011100011"];
+const $=id=>document.getElementById(id);
+let row=18;
+try{row=+localStorage.getItem('knitRow')||18}catch(e){}
+// Stitch counts for runs of 4+, keyed by position from the left.
+function counts(s){
+  const o={};
+  for(const m of s.matchAll(/1{4,}|0{4,}/g)){
+    const len=m[0].length;
+    o[m.index+len-1-Math.floor((len-1)/2)]=len;
+  }
+  return o;
+}
+function line(n){
+  const p=P[n-1], c=n===row?counts(p):{};
+  const cells=[...p].map((v,i)=>`<i class="${v==='1'?'n':''}">${c[i]?`<em>${c[i]}</em>`:''}</i>`).join('');
+  return `<div class="r${n===row?' cur':''}"><b>${n}</b>${cells}</div>`;
+}
+const sts='<div class="r st"><span></span>'+Array.from({length:42},(_,i)=>`<span>${42-i}</span>`).join('')+'</div>';
+function draw(n){
+  row=Math.min(36,Math.max(1,Math.round(n)||row));
+  let near='',full='';
+  for(let i=row;i>=row-6;i--) if(i>=1&&i<=36) near+=line(i);
+  for(let i=36;i>=1;i--) full+=line(i);
+  $('near').innerHTML=sts+near;
+  $('full').innerHTML=sts+full;
+  $('num').value=row;
+  try{localStorage.setItem('knitRow',row)}catch(e){}
+}
+$('up').onclick=()=>draw(row+1);
+$('down').onclick=()=>draw(row-1);
+$('num').onchange=e=>draw(+e.target.value);
+draw(row);
+</script>
+</body>
+</html>
